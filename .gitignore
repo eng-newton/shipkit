@@ -1,0 +1,60 @@
+# Rust build artifacts
+
+# ==========================================
+/target/
+
+# Windows build/debug files
+# ==========================================
+
+**/*.pdb
+**/*.exe
+
+# ==========================================
+
+# Environment variables and secrets
+
+.env
+.env.*
+!.env.example
+
+# ==========================================
+
+# Private certificates and keys
+
+*.pem
+*.key
+
+# ==========================================
+# Local-only scripts and files
+
+/docker.txt
+/refactor.sh
+
+# ==========================================
+# IDE / Editor files
+
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# ==========================================
+# Operating system files
+
+.DS_Store
+Thumbs.db
+
+# ==========================================
+# Logs
+
+*.log
+logs/
+
+# ==========================================
+# Local database files
+
+
+*.db
+*.sqlite
+*.sqlite3

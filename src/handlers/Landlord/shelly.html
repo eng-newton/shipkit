@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.5">
+  <title>ESP32 Smart Relay · local control</title>
+  <style>
+    * { margin:0; padding:0; box-sizing:border-box; font-family:'Segoe UI',Roboto,system-ui,sans-serif; }
+    body { background:#0b0d10; color:#e8edf0; padding:16px; min-height:100vh; display:flex; justify-content:center; }
+    .app { max-width:1360px; width:100%; }
+    /* cards */
+    .card { background:#14181c; border-radius:16px; padding:18px 16px; box-shadow:0 4px 12px rgba(0,0,0,0.7); border:1px solid #2a3138; margin-bottom:20px; }
+    .card-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; border-bottom:1px solid #263036; padding-bottom:8px; flex-wrap:wrap; }
+    .card-header h2 { font-weight:400; font-size:1.2rem; letter-spacing:0.5px; color:#b6c8d4; }
+    .badge { background:#1f2a33; padding:4px 14px; border-radius:40px; font-size:0.7rem; color:#b0c4d0; border:1px solid #37434f; }
+    /* grid relays */
+    .grid-relays { display:grid; grid-template-columns:repeat(auto-fill, minmax(220px,1fr)); gap:16px; }
+    .relay-card { background:#10171d; border-radius:14px; padding:14px; border-left:6px solid #3e4b56; transition:0.15s; border:1px solid #1e262d; }
+    .relay-card .tag { font-size:0.75rem; color:#8ea4b2; letter-spacing:0.3px; }
+    .relay-card .name { font-size:1.1rem; font-weight:500; margin:4px 0 6px; }
+    .relay-card .status { display:flex; align-items:center; gap:8px; font-size:0.9rem; }
+    .led { display:inline-block; width:14px; height:14px; border-radius:50%; background:#2e3a42; }
+    .led.on { background:#3ddc84; box-shadow:0 0 10px #3ddc84aa; }
+    .led.off { background:#2e3a42; }
+    .relay-actions { display:flex; gap:8px; margin-top:12px; flex-wrap:wrap; }
+    .btn { background:#1f2a33; border:none; color:#d6e3ec; padding:8px 18px; border-radius:40px; font-weight:500; font-size:0.75rem; cursor:pointer; transition:0.15s; border:1px solid #37434f; display:inline-flex; align-items:center; gap:6px; }
+    .btn-primary { background:#2d6b8f; border-color:#3b8ab8; color:#fff; }
+    .btn-primary:hover { background:#347ea8; }
+    .btn-success { background:#2d7a4a; border-color:#3b9e5f; color:#fff; }
+    .btn-success:hover { background:#358f55; }
+    .btn-danger { background:#8f3a3a; border-color:#b84a4a; color:#fff; }
+    .btn-danger:hover { background:#a84444; }
+    .btn-outline { background:transparent; border-color:#3a4957; }
+    .btn-outline:hover { background:#1f2a33; }
+    .btn-sm { padding:4px 14px; font-size:0.7rem; }
+    .flex { display:flex; flex-wrap:wrap; align-items:center; gap:12px; }
+    .flex-between { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; }
+    .mt-2 { margin-top:14px; }
+    .mb-2 { margin-bottom:14px; }
+    .gap-2 { gap:8px; }
+    .text-muted { color:#7a94a8; }
+    /* tabs */
+    .tabs { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:18px; border-bottom:1px solid #263036; padding-bottom:10px; }
+    .tab-btn { background:#0f151a; border:1px solid #263036; padding:8px 22px; border-radius:40px; color:#8fa8b8; font-weight:500; cursor:pointer; transition:0.1s; font-size:0.8rem; }
+    .tab-btn.active { background:#1f3342; border-color:#3b8ab8; color:#e0edf5; }
+    .tab-content { display:none; }
+    .tab-content.active { display:block; }
+    /* settings table */
+    .settings-table { width:100%; border-collapse:collapse; font-size:0.8rem; }
+    .settings-table th { text-align:left; padding:8px 6px; border-bottom:1px solid #263036; color:#8ea4b2; font-weight:400; }
+    .settings-table td { padding:8px 6px; border-bottom:1px solid #1e262d; }
+    .settings-table input, .settings-table select { background:#10171d; border:1px solid #2a363f; color:#d6e3ec; padding:6px 10px; border-radius:30px; width:100%; font-size:0.75rem; }
+    .schedule-item { background:#10171d; border-radius:12px; padding:12px; margin-bottom:8px; border-left:4px solid #3b8ab8; }
+    .rule-item { background:#10171d; border-radius:12px; padding:12px; margin-bottom:8px; border-left:4px solid #e8c84a; }
+    .inline-flex { display:inline-flex; align-items:center; gap:6px; flex-wrap:wrap; }
+    @media (max-width:600px) { .grid-relays { grid-template-columns:1fr; } .tabs .tab-btn { padding:6px 14px; font-size:0.7rem; } }
+  </style>
+</head>
+<body>
+<div class="app" id="app">
+  <!-- header -->
+  <div class="flex-between" style="margin-bottom:12px;">
+    <h1 style="font-weight:300; letter-spacing:1px;">⚡ Smart Relay · ESP32</h1>
+    <div class="flex gap-2">
+      <span class="badge" id="deviceName">RelayBox-01</span>
+      <span class="badge" id="wifiSignal">📶 -62 dBm</span>
+      <span class="badge" id="ipAddress">192.168.1.100</span>
+    </div>
+  </div>
+
+  <!-- tabs -->
+  <div class="tabs" id="tabHeaders">
+    <button class="tab-btn active" data-tab="dashboard">📊 Dashboard</button>
+    <button class="tab-btn" data-tab="settings">⚙️ Settings</button>
+    <button class="tab-btn" data-tab="schedules">⏰ Schedules</button>
+    <button class="tab-btn" data-tab="rules">🧠 Rules</button>
+    <button class="tab-btn" data-tab="switches">🔘 Switches</button>
+    <button class="tab-btn" data-tab="mqtt">📡 MQTT</button>
+  </div>
+
+  <!-- ===== DASHBOARD ===== -->
+  <div id="tab-dashboard" class="tab-content active">
+    <div class="card">
+      <div class="card-header"><h2>📟 Device info</h2><span class="badge" id="uptime">uptime 00:12:34</span></div>
+      <div class="flex" style="gap:20px;">
+        <span class="inline-flex"><span class="text-muted">Firmware</span> <span id="fwVersion">v1.2.0</span></span>
+        <span class="inline-flex"><span class="text-muted">WiFi</span> <span id="wifiStatus" style="color:#3ddc84;">● connected</span></span>
+        <span class="inline-flex"><span class="text-muted">IP</span> <span id="ipDisplay">192.168.1.100</span></span>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header"><h2>🔌 Relays · 8 outputs</h2><span class="badge" id="relayCount">8 active</span></div>
+      <div class="grid-relays" id="relayGrid"></div>
+    </div>
+  </div>
+
+  <!-- ===== SETTINGS ===== -->
+  <div id="tab-settings" class="tab-content">
+    <div class="card">
+      <h2>⚙️ Relay configuration</h2>
+      <div style="overflow-x:auto;">
+        <table class="settings-table" id="settingsTable">
+          <thead><tr><th>Relay</th><th>Name</th><th>Tag</th><th>GPIO</th><th>Default</th><th>Mode</th></tr></thead>
+          <tbody id="settingsBody"></tbody>
+        </table>
+      </div>
+      <div class="flex mt-2">
+        <button class="btn btn-primary btn-sm" id="saveSettingsBtn">💾 Save settings</button>
+        <button class="btn btn-sm btn-outline" id="resetDefaultsBtn">↺ Reset</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== SCHEDULES ===== -->
+  <div id="tab-schedules" class="tab-content">
+    <div class="card">
+      <div class="flex-between"><h2>⏰ Timer schedules</h2><button class="btn btn-primary btn-sm" id="addScheduleBtn">+ Add schedule</button></div>
+      <div id="scheduleList" class="mt-2"></div>
+    </div>
+  </div>
+
+  <!-- ===== RULES ===== -->
+  <div id="tab-rules" class="tab-content">
+    <div class="card">
+      <div class="flex-between"><h2>🧠 Automation rules</h2><button class="btn btn-primary btn-sm" id="addRuleBtn">+ New rule</button></div>
+      <div id="ruleList" class="mt-2"></div>
+    </div>
+  </div>
+
+  <!-- ===== SWITCHES ===== -->
+  <div id="tab-switches" class="tab-content">
+    <div class="card">
+      <h2>🔘 Physical switch inputs</h2>
+      <div id="switchList" class="mt-2">
+        <div class="schedule-item" style="border-left-color:#6a8f9e;">GPIO 34 · Switch 1 · Toggle → Relay 1</div>
+        <div class="schedule-item" style="border-left-color:#6a8f9e;">GPIO 35 · Switch 2 · Momentary → Relay 2</div>
+      </div>
+      <button class="btn btn-sm btn-outline mt-2">+ Add switch mapping</button>
+    </div>
+  </div>
+
+  <!-- ===== MQTT ===== -->
+  <div id="tab-mqtt" class="tab-content">
+    <div class="card">
+      <h2>📡 MQTT settings</h2>
+      <div class="flex gap-2" style="margin-top:10px;">
+        <span class="badge">Broker: mqtt.local</span>
+        <span class="badge">Port: 1883</span>
+        <span class="badge">Status: ● connected</span>
+      </div>
+      <div class="mt-2">
+        <div class="text-muted">Publish: device/status, relay/+/state</div>
+        <div class="text-muted">Subscribe: relay/+/control</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  (function(){
+    // ===== mock relay data =====
+    let relays = Array.from({length:8}, (_,i) => ({
+      id:i+1,
+      name: i===0 ? 'Living Room Light' : i===1 ? 'Kitchen Pump' : i===2 ? 'Garden Lights' : i===3 ? 'Fan' : `Relay ${i+1}`,
+      tag: i===0 ? 'LIGHT_01' : i===1 ? 'PUMP_01' : i===2 ? 'GARDEN_01' : i===3 ? 'FAN_01' : `RLY_${String(i+1).padStart(2,'0')}`,
+      gpio: 25 + i,
+      state: i % 2 === 0 ? true : false,
+      defaultState: 'off',
+      mode: i % 3 === 0 ? 'Manual' : i % 3 === 1 ? 'Timer' : 'Automation'
+    }));
+
+    let schedules = [
+      {id:1, relay:1, action:'ON', time:'06:00', days:'Every day'},
+      {id:2, relay:3, action:'OFF', time:'23:00', days:'Weekdays'},
+    ];
+    let rules = [
+      {id:1, condition:'Temperature > 35°C', action:'Turn ON FAN_RELAY'},
+      {id:2, condition:'Input_01 = HIGH', action:'Turn ON LIGHT_RELAY'},
+    ];
+
+    // ===== render =====
+    function renderRelays() {
+      const grid = document.getElementById('relayGrid');
+      grid.innerHTML = relays.map(r => `
+        <div class="relay-card" style="border-left-color: ${r.state ? '#3ddc84' : '#3e4b56'}">
+          <div class="tag">${r.tag}</div>
+          <div class="name">${r.name}</div>
+          <div class="status">
+            <span class="led ${r.state?'on':'off'}"></span>
+            <span>${r.state ? 'ON' : 'OFF'}</span>
+            <span class="text-muted" style="font-size:0.7rem;">· ${r.mode}</span>
+          </div>
+          <div class="relay-actions">
+            <button class="btn btn-sm ${r.state?'btn-danger':'btn-success'}" data-relay="${r.id}" data-action="${r.state?'off':'on'}">${r.state ? 'TURN OFF' : 'TURN ON'}</button>
+            <button class="btn btn-sm btn-outline" data-relay="${r.id}" data-action="toggle">↻ Toggle</button>
+          </div>
+        </div>
+      `).join('');
+      // attach events
+      document.querySelectorAll('#relayGrid .btn[data-action="on"], #relayGrid .btn[data-action="off"]').forEach(btn => {
+        btn.addEventListener('click', function() {
+          const id = parseInt(this.dataset.relay)-1;
+          const action = this.dataset.action;
+          if(action === 'on') relays[id].state = true;
+          else if(action === 'off') relays[id].state = false;
+          renderRelays();
+        });
+      });
+      document.querySelectorAll('#relayGrid .btn[data-action="toggle"]').forEach(btn => {
+        btn.addEventListener('click', function() {
+          const id = parseInt(this.dataset.relay)-1;
+          relays[id].state = !relays[id].state;
+          renderRelays();
+        });
+      });
+    }
+
+    function renderSettings() {
+      const tbody = document.getElementById('settingsBody');
+      tbody.innerHTML = relays.map((r,i) => `
+        <tr>
+          <td>${r.id}</td>
+          <td><input value="${r.name}" data-idx="${i}" class="set-name"></td>
+          <td><input value="${r.tag}" data-idx="${i}" class="set-tag"></td>
+          <td><input value="${r.gpio}" data-idx="${i}" class="set-gpio" type="number"></td>
+          <td><select data-idx="${i}" class="set-default"><option ${r.defaultState==='off'?'selected':''}>off</option><option ${r.defaultState==='on'?'selected':''}>on</option><option ${r.defaultState==='restore'?'selected':''}>restore</option></select></td>
+          <td><select data-idx="${i}" class="set-mode"><option ${r.mode==='Manual'?'selected':''}>Manual</option><option ${r.mode==='Timer'?'selected':''}>Timer</option><option ${r.mode==='Automation'?'selected':''}>Automation</option></select></td>
+        </tr>
+      `).join('');
+    }
+
+    function renderSchedules() {
+      const list = document.getElementById('scheduleList');
+      list.innerHTML = schedules.map(s => `
+        <div class="schedule-item">
+          <div class="flex-between">
+            <span><span class="text-muted">Relay ${s.relay}</span> → <strong>${s.action}</strong> at ${s.time} · ${s.days}</span>
+            <button class="btn btn-sm btn-outline del-sched" data-id="${s.id}">✕</button>
+          </div>
+        </div>
+      `).join('');
+      document.querySelectorAll('.del-sched').forEach(btn => {
+        btn.addEventListener('click', function(){
+          const id = parseInt(this.dataset.id);
+          schedules = schedules.filter(s => s.id !== id);
+          renderSchedules();
+        });
+      });
+    }
+
+    function renderRules() {
+      const list = document.getElementById('ruleList');
+      list.innerHTML = rules.map(r => `
+        <div class="rule-item">
+          <div class="flex-between">
+            <span><span class="text-muted">IF</span> ${r.condition} <span class="text-muted">THEN</span> ${r.action}</span>
+            <button class="btn btn-sm btn-outline del-rule" data-id="${r.id}">✕</button>
+          </div>
+        </div>
+      `).join('');
+      document.querySelectorAll('.del-rule').forEach(btn => {
+        btn.addEventListener('click', function(){
+          const id = parseInt(this.dataset.id);
+          rules = rules.filter(r => r.id !== id);
+          renderRules();
+        });
+      });
+    }
+
+    // ===== tabs =====
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', function(){
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        this.classList.add('active');
+        const id = this.dataset.tab;
+        document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+        document.getElementById('tab-'+id).classList.add('active');
+      });
+    });
+
+    // ===== events =====
+    document.getElementById('saveSettingsBtn').addEventListener('click', function(){
+      // collect from settings table
+      const inputs = document.querySelectorAll('#settingsBody tr');
+      inputs.forEach((row, idx) => {
+        const name = row.querySelector('.set-name')?.value || relays[idx].name;
+        const tag = row.querySelector('.set-tag')?.value || relays[idx].tag;
+        const gpio = parseInt(row.querySelector('.set-gpio')?.value) || relays[idx].gpio;
+        const def = row.querySelector('.set-default')?.value || relays[idx].defaultState;
+        const mode = row.querySelector('.set-mode')?.value || relays[idx].mode;
+        if(relays[idx]) { relays[idx].name = name; relays[idx].tag = tag; relays[idx].gpio = gpio; relays[idx].defaultState = def; relays[idx].mode = mode; }
+      });
+      renderRelays();
+      alert('Settings saved (mock)');
+    });
+
+    document.getElementById('resetDefaultsBtn').addEventListener('click', function(){
+      if(confirm('Reset to default relay config?')) {
+        relays = relays.map((r,i) => ({...r, name: `Relay ${i+1}`, tag: `RLY_${String(i+1).padStart(2,'0')}`, gpio: 25+i, defaultState:'off', mode:'Manual'}));
+        renderRelays(); renderSettings();
+      }
+    });
+
+    document.getElementById('addScheduleBtn').addEventListener('click', function(){
+      const relay = prompt('Relay number (1-8)');
+      if(relay && !isNaN(relay) && relay>=1 && relay<=8) {
+        const action = prompt('Action (ON/OFF)');
+        if(action && (action.toUpperCase()==='ON'||action.toUpperCase()==='OFF')) {
+          const time = prompt('Time (HH:MM)');
+          if(time) {
+            const days = prompt('Days (e.g. Every day, Weekdays)') || 'Every day';
+            schedules.push({id: Date.now(), relay: parseInt(relay), action: action.toUpperCase(), time, days});
+            renderSchedules();
+          }
+        }
+      }
+    });
+
+    document.getElementById('addRuleBtn').addEventListener('click', function(){
+      const cond = prompt('Condition (e.g. Temperature > 35°C)');
+      if(cond) {
+        const act = prompt('Action (e.g. Turn ON FAN_RELAY)');
+        if(act) { rules.push({id: Date.now(), condition: cond, action: act}); renderRules(); }
+      }
+    });
+
+    // ===== mock status updates =====
+    setInterval(() => {
+      // wifi signal mock
+      const signal = -60 - Math.floor(Math.random()*20);
+      document.getElementById('wifiSignal').textContent = `📶 ${signal} dBm`;
+      // uptime
+      const sec = Math.floor((Date.now()/1000) % 86400);
+      const h = String(Math.floor(sec/3600)).padStart(2,'0');
+      const m = String(Math.floor((sec%3600)/60)).padStart(2,'0');
+      const s = String(sec%60).padStart(2,'0');
+      document.getElementById('uptime').textContent = `uptime ${h}:${m}:${s}`;
+    }, 3000);
+
+    // ===== init =====
+    renderRelays();
+    renderSettings();
+    renderSchedules();
+    renderRules();
+
+    // set device info
+    document.getElementById('ipDisplay').textContent = '192.168.1.100';
+    document.getElementById('ipAddress').textContent = '192.168.1.100';
+    document.getElementById('fwVersion').textContent = 'v1.2.0';
+
+  })();
+</script>
+</body>
+</html>

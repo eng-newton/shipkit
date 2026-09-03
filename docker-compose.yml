@@ -1,0 +1,41 @@
+version: '3.8'
+
+services:
+  # ── DATABASE SERVICE (SECURED FOR VPS) ──────────────────────────────────────
+  npm-database:
+    image: postgres:16-alpine
+    container_name: npm_postgres_db
+    restart: always # Ensures it reboots automatically if the VPS restarts
+    # REMOVED ports: "5432:5432" to shield the DB from public internet scanning bots.
+    environment:
+      POSTGRES_USER: ${DB_USER:-neza_admin}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-change_this_to_something_very_long_on_vps}
+      POSTGRES_DB: ${DB_NAME:-neza_npm_db}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - npm-network
+
+  # ── RUST BACKEND SERVICE ────────────────────────────────────────────────────
+  npm-backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: npm_backend_service
+    restart: always
+    ports:
+      - "3000:3000" # Keep exposed so public web requests can reach your API
+    environment:
+      - DATABASE_URL=postgres://${DB_USER:-neza_admin}:${DB_PASSWORD:-change_this_to_something_very_long_on_vps}@npm-database:5432/${DB_NAME:-neza_npm_db}
+      - PORT=3000
+    depends_on:
+      - npm-database
+    networks:
+      - npm-network
+
+volumes:
+  postgres_data:
+
+networks:
+  npm-network:
+    driver: bridge

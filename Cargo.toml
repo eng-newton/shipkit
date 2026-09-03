@@ -1,0 +1,23 @@
+[package]
+name = "backend_v1"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+anyhow = "1.0.103"
+argon2 = { version = "0.6.0", features = ["password-hash"] }
+axum = "0.8.9"
+dotenvy = "0.15.7"
+error = "0.1.9"
+governor = "0.10.4"
+resend-rs = "0.32.0"
+serde = { version = "1.0.228", features = ["derive"] }
+serde_json = "1.0.150"
+sqlx = { version = "0.9.0", features = ["postgres", "macros", "runtime-tokio", "chrono"] }
+thiserror = "2.0.18"
+tokio = { version = "1.52.3", features = ["full", "macros", "rt-multi-thread"] }
+tower = "0.5.3"
+tower-http = { version = "0.7.0", features = ["cors", "trace"] }
+tower_governor = "0.8.0"
+tracing = "0.1.44"
+tracing-subscriber = { version = "0.3.23", features = ["env-filter", "fmt"] }
