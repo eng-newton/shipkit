@@ -1,43 +1,25 @@
-# new-axum-project
+# ShipKit
 
-A reusable Rust backend foundation built with **Axum**.
+A reusable, production-oriented **Rust / Axum** backend foundation designed to accelerate new API projects with consistent infrastructure instead of rebuilding boilerplate from scratch.
 
-This project is designed to provide the common backend infrastructure needed across different applications, allowing new projects to start from an established foundation instead of rebuilding the same functionality from scratch.
+## Features
 
-## Purpose
-
-`new-axum-project` contains reusable backend components such as:
-
-* Models
-* Error handling
-* Authentication and authorization
-* Middleware
-* Database utilities
-* Services
-* API responses
-* Validation
-* Configuration
-* Logging
-* Storage
-* Email
-* Common utilities
-
-The project is intended to serve as a starting point for future Rust/Axum applications.
+- **Auth & Authorization:** JWT-based auth utilities and route protection middleware
+- **Database Layer:** PostgreSQL pooling with `SQLx` and versioned SQL migrations
+- **Error Handling & Responses:** Standardized API response envelopes and centralized error mapping
+- **Middleware & Observability:** Request logging, CORS configuration, and health checks
+- **Core Modules:** Config loading, validation, storage, email, and shared services
 
 ## Tech Stack
 
-* Rust
-* Axum
-* Tokio
-* SQLx
-* PostgreSQL
-* Serde
-* Docker
+- **Backend:** Rust, Axum, Tokio, Serde
+- **Database:** PostgreSQL, SQLx
+- **Deployment:** Docker, Nginx (reverse proxy template)
 
 ## Project Structure
 
 ```text
-new-axum-project/
+shipkit/
 ├── src/
 │   ├── auth/
 │   ├── config/
@@ -50,65 +32,8 @@ new-axum-project/
 │   ├── storage/
 │   ├── utils/
 │   └── main.rs
-│
 ├── migrations/
+├── .env.example
 ├── Cargo.toml
 ├── Cargo.lock
-├── .env
 └── README.md
-```
-
-## Getting Started
-
-Install the dependencies and build the project:
-
-```bash
-cargo build
-```
-
-Run the application:
-
-```bash
-cargo run
-```
-
-Check the project:
-
-```bash
-cargo check
-```
-
-Run tests:
-
-```bash
-cargo test
-```
-
-## Environment Variables
-
-Create a `.env` file containing the required configuration.
-
-Example:
-
-```env
-DATABASE_URL=postgres://user:password@localhost/database
-JWT_SECRET=your-secret
-```
-
-Do not commit `.env` or other secrets to Git.
-
-## Philosophy
-
-The goal of this project is simple:
-
-> **Build common backend functionality once and reuse it across projects.**
-
-Individual applications can build their own business logic on top of this foundation while keeping common backend functionality consistent.
-
-## Status
-
-This project is continuously evolving as new reusable backend components are developed.
-
-## License
-
-Private project.
